@@ -5,6 +5,7 @@ import in.princecreates.urlshortener.dto.CreateUrlResponse;
 import in.princecreates.urlshortener.exception.UrlNotFoundException;
 import in.princecreates.urlshortener.model.Url;
 import in.princecreates.urlshortener.repository.UrlRepository;
+import in.princecreates.urlshortener.util.Base62Encoder;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
@@ -15,13 +16,30 @@ import java.util.UUID;
 public class UrlServiceImpl implements UrlService {
 
     private final UrlRepository urlRepository;
+    private final CounterService counterService;
 
-    public UrlServiceImpl(UrlRepository urlRepository) {
+    public UrlServiceImpl(
+            UrlRepository urlRepository,
+            CounterService counterService) {
+
         this.urlRepository = urlRepository;
+        this.counterService = counterService;
     }
 
     @Override
     public CreateUrlResponse createShortUrl(CreateUrlRequest request) {
+        Optional<Url> existingUrl =
+                urlRepository.findByOriginalUrl(request.getOriginalUrl());
+
+        if (existingUrl.isPresent()) {
+            Url url = existingUrl.get();
+
+            return CreateUrlResponse.builder()
+                    .originalUrl(url.getOriginalUrl())
+                    .shortUrl("http://localhost:8080/" + url.getShortCode())
+                    .build();
+        }
+
 
         Url url = Url.builder()
                 .originalUrl(request.getOriginalUrl())
@@ -46,9 +64,9 @@ public class UrlServiceImpl implements UrlService {
     }
 
     private String generateShortCode() {
-        return UUID.randomUUID()
-                .toString()
-                .substring(0, 6);
+        long sequence = counterService.getNextSequence("urlCounter");
+
+        return Base62Encoder.encode(sequence);
     }
 
 }
